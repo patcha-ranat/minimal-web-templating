@@ -1,0 +1,8 @@
+# Copy this file to terraform.tfvars and put your project ID in it:
+#   cp terraform.tfvars.example terraform.tfvars
+# (terraform.tfvars is ignored by git.)
+# These settings are shared by every app. The app itself is the workspace name.
+project_id = "your-project-id"
+
+# Optional: prefix every service name, e.g. "acme" → acme-menu-book
+# name_prefix = ""

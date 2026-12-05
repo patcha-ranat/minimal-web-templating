@@ -1,0 +1,29 @@
+# Run every app locally:   docker compose up --build
+# Run just one:            docker compose up --build menu-book
+#
+# Live editing: each app's site/ folder is used directly,
+# so saving a file + refreshing the browser shows the change.
+services:
+  menu-book:
+    build: { context: ., dockerfile: apps/menu-book/Dockerfile }
+    image: menu-book:local
+    ports: ["8081:80"]
+    volumes: ["./apps/menu-book/site:/usr/share/nginx/html:ro"]
+
+  menu-omakase:
+    build: { context: ., dockerfile: apps/menu-omakase/Dockerfile }
+    image: menu-omakase:local
+    ports: ["8082:80"]
+    volumes: ["./apps/menu-omakase/site:/usr/share/nginx/html:ro"]
+
+  menu-noir:
+    build: { context: ., dockerfile: apps/menu-noir/Dockerfile }
+    image: menu-noir:local
+    ports: ["8083:80"]
+    volumes: ["./apps/menu-noir/site:/usr/share/nginx/html:ro"]
+
+  menu-jardin:
+    build: { context: ., dockerfile: apps/menu-jardin/Dockerfile }
+    image: menu-jardin:local
+    ports: ["8084:80"]
+    volumes: ["./apps/menu-jardin/site:/usr/share/nginx/html:ro"]

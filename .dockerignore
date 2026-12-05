@@ -1,0 +1,9 @@
+# Allow-list: the build context is the repo root, but ONLY these folders are sent to Docker.
+# Anything else (.env files, keys, Terraform state, .git) can never end up in an image.
+*
+!apps/
+!docker/
+**/.DS_Store
+**/.env*
+**/*.pem
+**/*.key

@@ -1,0 +1,73 @@
+# Shared by every app in apps/ (each Dockerfile copies it; an app may bring its own instead).
+# It's a template: at start-up the nginx image fills in ${RATE_LIMIT_KEY} from the environment
+# (only variables that exist in the environment are replaced; $uri etc. are left alone).
+# Security notes: docs/SECURITY.md
+
+# ---------- Abuse / DDoS damping (per container) ----------
+# Who is "one visitor"?
+#   RATE_LIMIT_KEY=$remote_addr  (default) the socket IP: right when visitors connect directly
+#                                (local Docker, AWS without CloudFront). Can't be faked.
+#   RATE_LIMIT_KEY=$client_ip    the LAST X-Forwarded-For entry, which Cloud Run / CloudFront append
+#                                themselves. Set by Terraform only when such a proxy is in front;
+#                                trusting this header without a proxy would let anyone fake their IP.
+map $http_x_forwarded_for $client_ip {
+    "~(?<last>[^,\s]+)\s*$" $last;
+    default                 $remote_addr;
+}
+# One page load is ~15 files, so allow bursts; a single IP hammering the site gets 429 instead
+# of making Cloud Run start more copies (= cost). Real DDoS protection is at the edge: see docs.
+limit_req_zone  ${RATE_LIMIT_KEY} zone=perip:10m rate=20r/s;
+limit_conn_zone ${RATE_LIMIT_KEY} zone=conns:10m;
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+
+    # Slow-client (slowloris) and oversized-request protection: this site only serves files.
+    client_max_body_size  1k;
+    client_body_timeout   10s;
+    client_header_timeout 10s;
+    keepalive_timeout     15s;
+    send_timeout          10s;
+    large_client_header_buffers 4 8k;
+
+    limit_req_status  429;
+    limit_conn_status 429;
+
+    # Health check for Docker / Cloud Run / ECS (the only path the infra relies on); not rate limited
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Static site: only GET/HEAD make sense. Everything else is refused before touching the disk.
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+    # Never serve dotfiles (.git, .env, .DS_Store) even if one slipped into the image
+    location ~ /\. { return 404; }
+
+    # Photos rarely change: let phones keep them for a week (fast page turns, less data)
+    location ~* \.(?:jpe?g|png|webp|avif|gif|svg)$ {
+        limit_req  zone=perip burst=80 nodelay;
+        limit_conn conns 30;
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=604800" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        limit_req  zone=perip burst=80 nodelay;
+        limit_conn conns 30;
+        try_files $uri $uri/ /index.html;
+        include /etc/nginx/snippets/security-headers.conf;
+        # Always check for a newer version (files are tiny, this keeps edits visible)
+        add_header Cache-Control "no-cache" always;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+}

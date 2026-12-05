@@ -1,0 +1,97 @@
+/* ================================================================
+   Jardin — café & pâtisserie.  Palette: cream, sage, olive, terracotta blush
+   ================================================================ */
+:root {
+  --cream: #FAF6EF;
+  --linen: #F1EADF;
+  --sage: #7D8C6E;
+  --olive: #3E4A3A;
+  --blush: #D9A48F;
+  --text: #2F2A25;
+  --muted: #8A8178;
+  --serif: "Fraunces", "Noto Sans Thai", Georgia, serif;
+  --sans: "DM Sans", "Noto Sans Thai", system-ui, sans-serif;
+  --ease: cubic-bezier(.16, .84, .3, 1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--cream); }
+body { font-family: var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+[hidden] { display: none !important; }
+main { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
+
+.hero { padding: max(4rem, calc(env(safe-area-inset-top) + 3rem)) 0 2rem; text-align: center; }
+.eyebrow { font: 500 .7rem var(--sans); letter-spacing: .32em; text-transform: uppercase; color: var(--sage); }
+h1 { font: 400 clamp(3.6rem, 18vw, 7rem)/1 var(--serif); font-style: italic; color: var(--olive); margin: .6rem 0 .8rem; }
+.hours { font-size: .85rem; color: var(--muted); }
+
+/* Chips: horizontal scroll on phones */
+.chips {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none;
+  padding: .9rem 1.25rem; margin: 0 -1.25rem;
+  background: var(--cream); /* solid: no backdrop blur */
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; padding: .55rem 1rem; border-radius: 2rem; border: 1px solid rgba(125, 140, 110, .35);
+  font-size: .8rem; text-transform: capitalize; color: var(--olive);
+  transition: background .25s, color .25s, border-color .25s;
+}
+.chip.on { background: var(--olive); color: var(--cream); border-color: var(--olive); }
+
+.sec { padding: 1.8rem 0 .6rem; }
+.sec h2 { font: 400 1.7rem var(--serif); color: var(--olive); margin-bottom: 1.1rem; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem 1rem; }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+.item { display: flex; flex-direction: column; gap: .2rem; border-radius: 1rem; transition: transform .25s var(--ease); }
+.item:active { transform: scale(.97); }
+.pic { aspect-ratio: 1; border-radius: 1rem; overflow: hidden; margin-bottom: .6rem; background: var(--linen); }
+.pic img, .hero-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile { display: grid; place-items: center; background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .7), transparent 60%), var(--tint); }
+.tile span { font: italic 400 2.6rem var(--serif); color: rgba(62, 74, 58, .55); }
+.name { font: 500 1.02rem/1.25 var(--serif); }
+.short { font-size: .78rem; line-height: 1.4; color: var(--muted); }
+.price { font-size: .82rem; font-weight: 500; color: var(--sage); margin-top: .2rem; }
+
+.foot { padding: 3rem 0 max(3rem, env(safe-area-inset-bottom)); text-align: center; font-size: .78rem; color: var(--muted); }
+
+/* ---------- Bottom sheet (native <dialog>) ---------- */
+dialog {
+  border: 0; padding: 0; background: transparent; max-width: none; max-height: none;
+  width: 100%; height: 100%; margin: 0; inset: 0;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+dialog:not([open]) { display: none; }
+dialog::backdrop { background: rgba(47, 42, 37, .45); }
+.sheet-body {
+  position: relative; width: min(100%, 30rem); max-height: 92svh; overflow-y: auto;
+  background: var(--cream); border-radius: 1.5rem 1.5rem 0 0;
+  padding: 1rem 1rem max(1.6rem, env(safe-area-inset-bottom));
+  animation: up .45s var(--ease);
+}
+@media (min-width: 760px) {
+  dialog { align-items: center; }
+  .sheet-body { border-radius: 1.5rem; }
+}
+@keyframes up { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+.close {
+  position: absolute; top: 1.6rem; right: 1.6rem; z-index: 1; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: rgba(250, 246, 239, .92); font-size: 1.5rem; line-height: 1; color: var(--olive); text-align: center;
+}
+.hero-pic { aspect-ratio: 4 / 3; border-radius: 1rem; overflow: hidden; }
+.hero-pic.tile span { font-size: 5rem; }
+.sheet-text { padding: 1.2rem .4rem 0; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.row h3 { font: 400 1.6rem/1.15 var(--serif); color: var(--olive); }
+.row .price { font-size: 1rem; margin: 0; }
+.sheet-text > p { margin-top: .7rem; line-height: 1.6; color: #5A524A; }
+.tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+.tags span { padding: .3rem .7rem; border-radius: 1rem; background: rgba(125, 140, 110, .14); color: var(--olive); font-size: .72rem; text-transform: capitalize; }
+.allergens { font-size: .82rem; }
+.allergens b { font-weight: 500; color: var(--blush); margin-right: .4rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-body { animation: none; }
+}

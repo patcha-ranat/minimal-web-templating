@@ -1,0 +1,88 @@
+/* ================================================================
+   Verre Noir — cocktail & wine bar.  Palette: ink black, deep emerald, champagne, brass
+   ================================================================ */
+:root {
+  --black: #0D0F0E;
+  --emerald: #123128;
+  --emerald-2: #1A4236;
+  --champagne: #E9DCC6;
+  --brass: #C9A46A;
+  --smoke: #9C978E;
+  --serif: "Bodoni Moda", "Noto Sans Thai", Didot, serif;
+  --sans: "Manrope", "Noto Sans Thai", system-ui, sans-serif;
+  --ease: cubic-bezier(.16, .84, .3, 1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--black); scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+body { font-family: var(--sans); color: var(--champagne); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+body::before { /* fixed glow, painted once */
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(90% 60% at 50% 0%, var(--emerald) 0%, rgba(18, 49, 40, .35) 45%, transparent 75%);
+}
+a { color: inherit; text-decoration: none; }
+
+/* ---------- Sticky header: solid colour, no backdrop blur (blur is expensive on phones) ---------- */
+.top {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 1.2rem;
+  padding: max(.8rem, env(safe-area-inset-top)) 1.2rem .8rem;
+  background: rgba(13, 15, 14, .94);
+  border-bottom: 1px solid rgba(201, 164, 106, .15);
+}
+.brand { font: italic 400 1.15rem var(--serif); color: var(--brass); white-space: nowrap; }
+.tabs { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin-left: auto; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a {
+  flex: none; padding: .5rem .9rem; border-radius: 2rem;
+  font: 500 .68rem var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--smoke);
+  border: 1px solid transparent; transition: color .3s, border-color .3s;
+}
+.tabs a.on { color: var(--champagne); border-color: rgba(201, 164, 106, .55); }
+
+/* ---------- Hero ---------- */
+.hero { min-height: 46svh; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 1.4rem 3rem; max-width: 72rem; margin: 0 auto; }
+.eyebrow { font: 500 .68rem var(--sans); letter-spacing: .4em; text-transform: uppercase; color: var(--brass); margin-bottom: 1rem; }
+h1 { font: 400 clamp(3.4rem, 15vw, 8rem)/.95 var(--serif); letter-spacing: -.01em; }
+.line { width: 4rem; height: 1px; background: var(--brass); margin-top: 2rem; }
+
+/* ---------- Category rows: swipe sideways ---------- */
+.cat { padding: 2.4rem 0 1rem; max-width: 72rem; margin: 0 auto; }
+.cat-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 1.4rem 1.2rem; }
+.cat-head h2 { font: 400 2rem var(--serif); }
+.cat-head span { font: 500 .66rem var(--sans); letter-spacing: .3em; text-transform: uppercase; color: var(--smoke); }
+
+.rail {
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(72vw, 17rem); gap: 1rem;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 1.4rem;
+  padding: 0 1.4rem 1.2rem; scrollbar-width: none;
+}
+.rail::-webkit-scrollbar { display: none; }
+.card { scroll-snap-align: start; }
+.media {
+  aspect-ratio: 4 / 5; border-radius: 1.2rem; overflow: hidden; position: relative;
+  background: linear-gradient(160deg, var(--emerald-2), var(--emerald) 55%, #0B231C);
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(201, 164, 106, .18);
+}
+.media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.glass { width: 46%; fill: none; stroke: var(--brass); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; opacity: .9; }
+.info { padding: 1rem .2rem 0; display: grid; grid-template-columns: 1fr auto; gap: .3rem .8rem; align-items: baseline; }
+.info h3 { font: 400 1.3rem/1.15 var(--serif); }
+.info p { grid-column: 1 / -1; font-size: .82rem; line-height: 1.5; color: var(--smoke); }
+.price { grid-row: 1; grid-column: 2; font: 600 .78rem var(--sans); letter-spacing: .08em; color: var(--brass); }
+
+.card, .cat-head { opacity: 0; transform: translateY(16px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+.card.in, .cat-head.in { opacity: 1; transform: none; }
+
+.foot { padding: 4rem 1.4rem max(3rem, env(safe-area-inset-bottom)); text-align: center; font-size: .72rem; letter-spacing: .2em; color: var(--smoke); }
+
+@media (min-width: 900px) {
+  .rail { grid-auto-columns: 16rem; }
+  .hero, .cat-head { padding-left: 2.4rem; padding-right: 2.4rem; }
+  .rail { padding-inline: 2.4rem; scroll-padding-inline: 2.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .card, .cat-head { opacity: 1; transform: none; transition: none; }
+}

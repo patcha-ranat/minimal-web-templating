@@ -1,0 +1,24 @@
+.DS_Store
+
+# Terraform: never commit state (it can contain sensitive data) or downloaded providers
+# (applies to terraform/aws/ and terraform/gcp/; each app's state lives in terraform.tfstate.d/<app>/)
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+.build/
+*.tfvars
+crash.log
+__pycache__/
+
+# Secrets: never commit these (also blocked from Docker images by .dockerignore)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+*-sa.json
+.aws/

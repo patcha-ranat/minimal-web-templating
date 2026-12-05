@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS architecture · one app (example: menu-book)</title>
+<style>
+  :root {
+    --bg: #fbf8f3; --card: #fff; --ink: #2b2420; --muted: #8a7f76; --line: #e9dfd2;
+    --gold: #c9a14a; --gold-soft: #f6ecd6;
+    --net: #8c4fff; --compute: #ed7100; --mgmt: #e7157b; --sec: #dd344c; --store: #3f8624; --you: #4a6fa5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font: 600 30px/1.2 Georgia, serif; margin: 0 0 4px; }
+  h1 span { color: var(--gold); }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  h2 { font: 600 19px/1.3 Georgia, serif; margin: 48px 0 6px; display: flex; align-items: center; gap: 10px; }
+  h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #fff;
+          font: 600 13px/26px sans-serif; text-align: center; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; overflow-x: auto; }
+  svg { display: block; width: 100%; height: auto; min-width: 900px; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .t { font-size: 15px; font-weight: 600; fill: var(--ink); }
+  .s { font-size: 12px; fill: var(--muted); }
+  .lbl { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+  .zone { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+  .pill { display: inline-block; font: 700 10px/16px sans-serif; padding: 0 6px; border-radius: 8px;
+          background: var(--gold); color: #fff; margin-right: 6px; vertical-align: middle; }
+  .pill.ex { background: #b9b0a6; }
+
+  /* step strips */
+  .flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .step { flex: 1 0 108px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 14px 12px; text-align: center; position: relative; }
+  .step .ic { font-size: 26px; line-height: 1; }
+  .step b { display: block; font-size: 13px; margin-top: 8px; }
+  .step small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+  .step code { font-size: 11px; background: var(--gold-soft); padding: 1px 5px; border-radius: 5px; }
+  .arrow { flex: 0 0 26px; display: flex; align-items: center; justify-content: center; color: var(--gold); font-size: 18px; }
+  .step.hl { border-color: var(--gold); background: var(--gold-soft); }
+
+  /* terraform map */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+  .file { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; border-top: 4px solid var(--c, var(--gold)); }
+  .file h3 { margin: 0 0 8px; font: 600 14px/1.3 ui-monospace, Menlo, monospace; display: flex; justify-content: space-between; }
+  .file h3 em { font: 400 12px sans-serif; color: var(--muted); font-style: normal; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { overflow-wrap: anywhere; font: 12px/1.2 ui-monospace, Menlo, monospace; padding: 5px 8px; border-radius: 8px; background: #f5f1ea; }
+  .chip.d { background: #fff; border: 1px dashed #c8bdb0; }
+  .chip.v { background: #eef3fb; }
+
+  /* deploy order */
+  .order { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .order { grid-template-columns: 1fr 1fr; } }
+  .ord { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .ord .k { font: 700 12px sans-serif; color: var(--gold); }
+  .ord code { display: block; font-size: 12px; background: #2b2420; color: #f6ecd6; padding: 8px 10px; border-radius: 8px; margin: 8px 0 10px; white-space: pre-wrap; }
+
+
+  /* IAM */
+  .iam { display: grid; grid-template-columns: 190px 24px 220px 24px 1fr 24px 210px; align-items: stretch; gap: 0; row-gap: 12px; overflow-x: auto; }
+  .iam .hd { font: 700 11px sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 4px; }
+  .iam .c { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .iam .c > b { display: block; }
+  .iam .c small { color: var(--muted); font-size: 11.5px; display: block; margin-top: 2px; }
+  .iam .ar { display: flex; align-items: center; justify-content: center; color: var(--gold); }
+  .iam .c.who { border-left: 4px solid var(--you); }
+  .iam .c.role { border-left: 4px solid var(--sec); }
+  .iam .c.res { border-left: 4px solid var(--store); }
+  .iam .c.none { background: #f5f1ea; color: var(--muted); }
+  .tag-cf { font: 700 9.5px/15px sans-serif; background: #f0e8ff; color: #8c4fff; padding: 0 6px; border-radius: 8px; margin-left: 4px; }
+  .note { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .note div { flex: 1 1 260px; background: var(--card); border: 1px dashed #d9cbb7; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .note b { color: var(--ink); }
+
+  /* cost */
+  .bar { display: flex; height: 46px; border-radius: 12px; overflow: hidden; font: 600 13px/46px sans-serif; color: #fff; }
+  .bar div { text-align: center; white-space: nowrap; overflow: hidden; }
+  .costrow { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .costrow b { color: var(--ink); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Minimal web templates <span>·</span> AWS architecture <span>·</span> per app</h1>
+  <p class="sub">Shown for the app <code>menu-book</code>. Every app in <code>apps/</code> gets an identical, separate copy: one Terraform workspace each, resources named after the app folder. Optional WAF (<code>use_waf</code>) sits in front of CloudFront.</p>
+  <p class="lead">Static site in an nginx container on ECS Fargate Spot, behind a free CloudFront HTTPS link. Everything in AWS is created by Terraform.</p>
+
+  <h2><span class="n">0</span>One switch: <code>use_cloudfront</code></h2>
+  <p class="sub">In <code>terraform/aws/variables.tf</code>. The diagrams below show <b>true</b>.</p>
+  <div class="order" style="grid-template-columns:1fr 1fr">
+    <div class="ord"><div class="k">use_cloudfront = false · default</div>
+      <div class="flow" style="margin-top:10px"><div class="step"><div class="ic">📱</div><b>Visitor</b></div><div class="arrow">→</div><div class="step"><div class="ic">🐳</div><b>http://&lt;ip&gt;</b><small>port 80 open to all</small></div></div>
+      <div class="chips" style="margin-top:10px"><span class="chip">⚠️ link changes on restart</span><span class="chip">no HTTPS</span><span class="chip">no CloudFront · no Lambda</span><span class="chip">./scripts/aws/site-url.sh menu-book</span></div></div>
+    <div class="ord" style="border-color:var(--gold)"><div class="k">use_cloudfront = true</div>
+      <div class="flow" style="margin-top:10px"><div class="step"><div class="ic">📱</div><b>Visitor</b></div><div class="arrow">→</div><div class="step"><div class="ic">🌐</div><b>CloudFront</b><small>https://xxxx…</small></div><div class="arrow">→</div><div class="step"><div class="ic">🐳</div><b>container</b><small>CloudFront only</small></div></div>
+      <div class="chips" style="margin-top:10px"><span class="chip">✅ permanent link</span><span class="chip">HTTPS</span><span class="chip">+ Lambda · EventBridge</span><span class="chip">needs CloudFront approval</span></div></div>
+  </div>
+
+  <!-- ===================================================== 1. BIG PICTURE -->
+  <h2><span class="n">1</span>The big picture</h2>
+  <p class="sub">Solid arrows = website traffic · dashed = image & logs · gold = the "self-healing link" loop (①–④)</p>
+  <div class="panel">
+  <svg viewBox="0 0 1200 640" role="img" aria-label="Architecture diagram">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d534c"/></marker>
+      <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c9a14a"/></marker>
+      <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4a6fa5"/></marker>
+      <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#6b5a45" flood-opacity=".12"/></filter>
+      <!-- reusable "created by Terraform" tag -->
+      <g id="tf"><rect width="26" height="16" rx="8" fill="#c9a14a"/><text x="13" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">TF</text></g>
+    </defs>
+
+    <!-- ===== zones ===== -->
+    <rect x="390" y="28" width="782" height="596" rx="20" fill="#fdfbf8" stroke="#d9cbb7" stroke-dasharray="7 5"/>
+    <text x="412" y="54" class="zone" fill="#a08a6a">☁ AWS · ap-southeast-1 (Singapore)</text>
+
+    <rect x="172" y="170" width="206" height="210" rx="18" fill="#f8f4ff" stroke="#d8c7fb" stroke-dasharray="7 5"/>
+    <text x="188" y="194" class="zone" fill="#8c4fff">🌍 Global edge</text>
+
+    <rect x="420" y="72" width="322" height="278" rx="16" fill="#f7f4fc" stroke="#cdbdf0"/>
+    <text x="436" y="95" class="zone" fill="#8c4fff">Default VPC</text>
+    <g transform="translate(686 82)"><rect width="46" height="16" rx="8" fill="#b9b0a6"/><text x="23" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">EXISTS</text></g>
+
+    <rect x="440" y="108" width="282" height="226" rx="12" fill="#eef6ea" stroke="#b9d7a8"/>
+    <text x="456" y="128" class="zone" fill="#3f8624" style="font-size:11px">Public subnet · public IP</text>
+
+    <rect x="458" y="140" width="246" height="176" rx="10" fill="none" stroke="#dd344c" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="470" y="160" font-size="11.5" font-weight="600" fill="#dd344c">🛡 Security group · :80 from CloudFront</text>
+    <use href="#tf" x="670" y="297"/>
+
+    <!-- ===== nodes ===== -->
+    <!-- Visitor -->
+    <g filter="url(#sh)"><rect x="28" y="222" width="116" height="106" rx="16" fill="#fff" stroke="#e9dfd2"/></g>
+    <text x="86" y="262" text-anchor="middle" font-size="30">📱</text>
+    <text x="86" y="292" text-anchor="middle" class="t">Visitor</text>
+    <text x="86" y="310" text-anchor="middle" class="s">phone / browser</text>
+
+    <!-- CloudFront -->
+    <g filter="url(#sh)"><rect x="190" y="208" width="170" height="140" rx="16" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="206" y="222" width="40" height="40" rx="10" fill="#8c4fff"/><text x="226" y="250" text-anchor="middle" font-size="20">🌐</text>
+    <use href="#tf" x="324" y="216"/>
+    <text x="206" y="284" class="t">CloudFront</text>
+    <text x="206" y="302" class="s">*.cloudfront.net · HTTPS</text>
+    <text x="206" y="318" class="s">cache 5 min · Shield</text>
+    <text x="206" y="334" class="s">cache policy + distribution</text>
+
+    <!-- Fargate task -->
+    <g filter="url(#sh)"><rect x="478" y="176" width="206" height="118" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="492" y="190" width="40" height="40" rx="10" fill="#ed7100"/><text x="512" y="218" text-anchor="middle" font-size="20">🐳</text>
+    <use href="#tf" x="650" y="184"/>
+    <text x="542" y="206" class="t">Fargate Spot</text>
+    <text x="542" y="223" class="s">ECS cluster · service</text>
+    <text x="492" y="252" class="s">nginx :80 · /health</text>
+    <text x="492" y="270" class="s">0.25 vCPU · 0.5 GB · x86</text>
+    <text x="492" y="286" class="s">1 task (desired_count)</text>
+
+    <!-- ECR -->
+    <g filter="url(#sh)"><rect x="790" y="88" width="172" height="86" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="804" y="102" width="40" height="40" rx="10" fill="#ed7100"/><text x="824" y="130" text-anchor="middle" font-size="20">📦</text>
+    <use href="#tf" x="928" y="96"/>
+    <text x="854" y="120" class="t">ECR</text>
+    <text x="854" y="138" class="s">image repo</text>
+    <text x="804" y="162" class="s">keeps 5 newest · scan on push</text>
+
+    <!-- Logs -->
+    <g filter="url(#sh)"><rect x="790" y="234" width="172" height="86" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="804" y="248" width="40" height="40" rx="10" fill="#e7157b"/><text x="824" y="276" text-anchor="middle" font-size="20">📜</text>
+    <use href="#tf" x="928" y="242"/>
+    <text x="854" y="266" class="t">Logs</text>
+    <text x="854" y="284" class="s">CloudWatch</text>
+    <text x="804" y="308" class="s">/ecs + /aws/lambda · 7 days</text>
+
+    <!-- Lambda -->
+    <g filter="url(#sh)"><rect x="430" y="420" width="184" height="104" rx="14" fill="#fff" stroke="#c9a14a" stroke-width="1.5"/></g>
+    <rect x="444" y="434" width="40" height="40" rx="10" fill="#ed7100"/><text x="464" y="462" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">λ</text>
+    <use href="#tf" x="580" y="428"/>
+    <text x="494" y="452" class="t">Lambda</text>
+    <text x="494" y="469" class="s">update-origin</text>
+    <text x="444" y="496" class="s">Python 3.12 · 128 MB</text>
+    <text x="444" y="512" class="s">update_origin.py</text>
+
+    <!-- EventBridge -->
+    <g filter="url(#sh)"><rect x="680" y="420" width="184" height="104" rx="14" fill="#fff" stroke="#c9a14a" stroke-width="1.5"/></g>
+    <rect x="694" y="434" width="40" height="40" rx="10" fill="#e7157b"/><text x="714" y="462" text-anchor="middle" font-size="20">⚡</text>
+    <use href="#tf" x="830" y="428"/>
+    <text x="744" y="452" class="t">EventBridge</text>
+    <text x="744" y="469" class="s">rule + target</text>
+    <text x="694" y="496" class="s">ECS Task State Change</text>
+    <text x="694" y="512" class="s">lastStatus = RUNNING</text>
+
+    <!-- IAM -->
+    <g filter="url(#sh)"><rect x="930" y="420" width="136" height="104" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="944" y="434" width="40" height="40" rx="10" fill="#dd344c"/><text x="964" y="462" text-anchor="middle" font-size="20">🔑</text>
+    <use href="#tf" x="1032" y="428"/>
+    <text x="944" y="496" class="t">IAM roles</text>
+    <text x="944" y="513" class="s">least privilege</text>
+
+    <!-- Your Mac -->
+    <g filter="url(#sh)"><rect x="28" y="506" width="322" height="104" rx="16" fill="#fff" stroke="#4a6fa5" stroke-width="1.5"/></g>
+    <text x="64" y="552" text-anchor="middle" font-size="30">💻</text>
+    <text x="96" y="540" class="t">Your Mac</text>
+    <text x="96" y="558" class="s">terraform · docker buildx · aws cli</text>
+    <text x="96" y="576" class="s">scripts/aws/deploy.sh menu-book · tfstate.d/menu-book</text>
+    <text x="96" y="596" class="s" fill="#4a6fa5" style="fill:#4a6fa5">./scripts/tf.sh aws menu-book apply → every TF box</text>
+
+    <!-- ===== arrows: traffic ===== -->
+    <path d="M144 275 H186" stroke="#5d534c" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+    <text x="165" y="266" text-anchor="middle" class="lbl" fill="#5d534c">HTTPS</text>
+
+    <path d="M360 262 L474 232" stroke="#5d534c" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+    <text x="400" y="236" text-anchor="middle" class="lbl" fill="#5d534c">HTTP :80</text>
+
+    <!-- image + logs -->
+    <path d="M790 136 L688 196" stroke="#8a7f76" stroke-width="1.6" stroke-dasharray="6 4" fill="none" marker-end="url(#ah)"/>
+    <text x="750" y="190" class="lbl" fill="#8a7f76">pull image</text>
+    <path d="M686 262 L786 276" stroke="#8a7f76" stroke-width="1.6" stroke-dasharray="6 4" fill="none" marker-end="url(#ah)"/>
+    <text x="738" y="258" text-anchor="middle" class="lbl" fill="#8a7f76">logs</text>
+
+    <!-- push from Mac -->
+    <path d="M350 590 H1118 V131 H966" stroke="#4a6fa5" stroke-width="2" stroke-dasharray="7 4" fill="none" marker-end="url(#ahb)"/>
+    <text x="740" y="582" text-anchor="middle" class="lbl" fill="#4a6fa5">docker push · linux/amd64 (deploy.sh menu-book)</text>
+
+    <!-- ===== arrows: self-healing loop ===== -->
+    <path d="M640 294 V384 H772 V416" stroke="#c9a14a" stroke-width="2.2" fill="none" marker-end="url(#ahg)"/>
+    <text x="706" y="378" text-anchor="middle" class="lbl" fill="#a8822f">① task RUNNING</text>
+
+    <path d="M680 472 H618" stroke="#c9a14a" stroke-width="2.2" fill="none" marker-end="url(#ahg)"/>
+    <text x="649" y="463" text-anchor="middle" class="lbl" fill="#a8822f">② invoke</text>
+
+    <path d="M522 420 V298" stroke="#c9a14a" stroke-width="2.2" stroke-dasharray="6 4" fill="none" marker-end="url(#ahg)"/>
+    <text x="530" y="408" class="lbl" fill="#a8822f">③ find new IP</text>
+
+    <path d="M430 472 H275 V352" stroke="#c9a14a" stroke-width="2.2" fill="none" marker-end="url(#ahg)"/>
+    <text x="352" y="463" text-anchor="middle" class="lbl" fill="#a8822f">④ set new origin</text>
+  </svg>
+  <div class="legend">
+    <span><span class="pill">TF</span>created by Terraform</span>
+    <span><span class="pill ex">EXISTS</span>already in your account (read only)</span>
+    <span><i style="border-color:#5d534c"></i>visitor traffic</span>
+    <span><i style="border-color:#8a7f76;border-top-style:dashed"></i>image / logs</span>
+    <span><i style="border-color:#4a6fa5;border-top-style:dashed"></i>you deploy</span>
+    <span><i style="border-color:#c9a14a"></i>self-healing link</span>
+  </div>
+  </div>
+
+  <!-- ===================================================== 2. SELF-HEALING -->
+  <h2><span class="n">2</span>Why the link never changes</h2>
+  <p class="sub">Fargate can't keep a static IP, so a tiny Lambda re-points CloudFront every time a new container starts.</p>
+  <div class="flow">
+    <div class="step"><div class="ic">🔄</div><b>Container restarts</b><small>deploy · Spot reclaim</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🆕</div><b>New public IP</b><small>ec2-x-x-x-x…amazonaws.com</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">⚡</div><b>EventBridge</b><small>"task RUNNING"</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">λ</div><b>Lambda</b><small>ListTasks · DescribeTasks · DescribeNetworkInterfaces</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🌐</div><b>CloudFront updated</b><small>UpdateDistribution · ~5 min</small></div>
+    <div class="arrow">→</div>
+    <div class="step hl"><div class="ic">💌</div><b>Same link works</b><small>https://xxxx.cloudfront.net</small></div>
+  </div>
+
+  <!-- ===================================================== 3. DEPLOY.SH -->
+  <h2><span class="n">3</span>What <code>./scripts/aws/deploy.sh &lt;app&gt;</code> does</h2>
+  <p class="sub">Run it every time you change the app. About 5–10 minutes.</p>
+  <div class="flow">
+    <div class="step"><div class="ic">🔑</div><b>Log in</b><small><code>ecr get-login-password</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🛠️</div><b>Build</b><small><code>buildx</code> linux/amd64</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">📦</div><b>Push to ECR</b><small>:latest + :vDATE</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🚀</div><b>Restart</b><small><code>force-new-deployment</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">⏳</div><b>Wait healthy</b><small><code>services-stable</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">λ</div><b>Re-point</b><small>invoke Lambda</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🌐</div><b>Wait CloudFront</b><small><code>distribution-deployed</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step hl"><div class="ic">🧹</div><b>Clear cache</b><small>invalidate <code>/*</code></small></div>
+  </div>
+  <p class="sub" style="margin-top:10px">First run: stops after the push, because ECS doesn't exist yet.</p>
+
+  <!-- ===================================================== 4. FIRST DEPLOY -->
+  <h2><span class="n">4</span>First deployment order</h2>
+  <p class="sub">The image must exist in ECR before ECS can start the container.</p>
+  <div class="order">
+    <div class="ord"><div class="k">STEP 3.1</div><code>./scripts/tf.sh aws menu-book init</code><div class="chips"><span class="chip v">aws ~&gt; 6.0</span><span class="chip v">archive ~&gt; 2.4</span></div></div>
+    <div class="ord"><div class="k">STEP 3.2</div><code>./scripts/tf.sh aws menu-book apply \
+  -target=aws_ecr_repository.app</code><div class="chips"><span class="chip">📦 ECR repo</span><span class="chip">lifecycle policy</span></div></div>
+    <div class="ord"><div class="k">STEP 3.3</div><code>./scripts/aws/deploy.sh menu-book</code><div class="chips"><span class="chip">🔍 secret scan</span><span class="chip">🐳 image in ECR</span></div></div>
+    <div class="ord"><div class="k">STEP 3.4</div><code>./scripts/tf.sh aws menu-book apply</code><div class="chips"><span class="chip">🧱 WAF (optional)</span><span class="chip">🌐 CloudFront</span><span class="chip">🛡 SG</span><span class="chip">🐳 ECS</span><span class="chip">λ Lambda</span><span class="chip">⚡ EventBridge</span><span class="chip">🔑 IAM</span><span class="chip">📜 Logs</span></div></div>
+  </div>
+
+  <!-- ===================================================== 5. TERRAFORM MAP -->
+  <h2><span class="n">5</span>Terraform files → AWS resources</h2>
+  <p class="sub"><span class="chip">resource</span> created · <span class="chip d">data</span> looked up only · <span class="chip v">setting</span> variable / output</p>
+  <div class="grid">
+    <div class="file" style="--c:#8c4fff"><h3>network.tf <em>networking</em></h3><div class="chips">
+      <span class="chip d">aws_vpc.default</span><span class="chip d">aws_subnets.default</span>
+      <span class="chip d">prefix_list.cloudfront</span><span class="chip">aws_security_group.web</span></div></div>
+    <div class="file" style="--c:#8c4fff"><h3>cdn.tf <em>edge · if use_cloudfront</em></h3><div class="chips">
+      <span class="chip">aws_cloudfront_cache_policy.site</span><span class="chip">aws_cloudfront_distribution.site</span>
+      <span class="chip v">ignore_changes = [origin]</span></div></div>
+    <div class="file" style="--c:#ed7100"><h3>ecs.tf <em>compute</em></h3><div class="chips">
+      <span class="chip">aws_ecs_cluster.main</span><span class="chip">aws_ecs_cluster_capacity_providers.main</span>
+      <span class="chip">aws_ecs_task_definition.app</span><span class="chip">aws_ecs_service.app</span>
+      <span class="chip">aws_iam_role.task_execution</span><span class="chip">aws_iam_role_policy_attachment</span>
+      <span class="chip">aws_cloudwatch_log_group.app</span></div></div>
+    <div class="file" style="--c:#ed7100"><h3>ecr.tf <em>images</em></h3><div class="chips">
+      <span class="chip">aws_ecr_repository.app</span><span class="chip">aws_ecr_lifecycle_policy.app</span></div></div>
+    <div class="file" style="--c:#c9a14a"><h3>origin_updater.tf <em>if use_cloudfront</em></h3><div class="chips">
+      <span class="chip d">archive_file → zip</span><span class="chip">aws_lambda_function.update_origin</span>
+      <span class="chip">aws_iam_role.update_origin</span><span class="chip">aws_iam_role_policy.update_origin</span>
+      <span class="chip">aws_cloudwatch_log_group</span><span class="chip">aws_cloudwatch_event_rule</span>
+      <span class="chip">aws_cloudwatch_event_target</span><span class="chip">aws_lambda_permission.events</span><span class="chip">aws_lambda_invocation.initial</span></div></div>
+    <div class="file" style="--c:#4a6fa5"><h3>variables.tf <em>settings</em></h3><div class="chips">
+      <span class="chip v">use_cloudfront = false</span><span class="chip v">region = ap-southeast-1</span><span class="chip v">use_spot = true</span>
+      <span class="chip v">desired_count = 1</span><span class="chip v">image_tag = latest</span>
+      <span class="chip v">log_retention_days = 7</span><span class="chip v">app = workspace name</span><span class="chip v">use_waf = false</span><span class="chip v">budget_email (optional)</span></div></div>
+    <div class="file" style="--c:#dd344c"><h3>security.tf <em>guard rails</em></h3><div class="chips">
+      <span class="chip">aws_wafv2_web_acl.cdn (us-east-1, optional)</span><span class="chip">aws_budgets_budget.monthly (optional)</span><span class="chip v">rate limit / IP reputation / bad inputs</span></div></div>
+    <div class="file" style="--c:#4a6fa5"><h3>outputs.tf <em>read by deploy.sh</em></h3><div class="chips">
+      <span class="chip v">website_url</span><span class="chip v">ecr_repository_url</span><span class="chip v">ecs_cluster</span>
+      <span class="chip v">ecs_service</span><span class="chip v">cloudfront_distribution_id</span>
+      <span class="chip v">update_origin_function</span><span class="chip v">region</span></div><div class="chips" style="margin-top:6px"><span class="chip v">scripts/aws/site-url.sh menu-book → current link</span></div></div>
+    <div class="file" style="--c:#b9b0a6"><h3>versions.tf <em>providers</em></h3><div class="chips">
+      <span class="chip v">terraform ≥ 1.6</span><span class="chip v">hashicorp/aws ~&gt; 6.0</span>
+      <span class="chip v">hashicorp/archive ~&gt; 2.4</span><span class="chip v">default_tags</span></div></div>
+  </div>
+
+  <!-- ===================================================== 6. CONTAINER -->
+  <h2><span class="n">6</span>Inside the container</h2>
+  <p class="sub">The same image runs on your Mac and on AWS.</p>
+  <div class="flow">
+    <div class="step"><div class="ic">🎀</div><b>app/</b><small>index.html · js/ · css/</small></div>
+    <div class="arrow">+</div>
+    <div class="step"><div class="ic">⚙️</div><b>nginx.conf</b><small>/health · no-cache · nosniff</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🐳</div><b>Dockerfile</b><small>nginx:1.27-alpine · ~20 MB</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">💻</div><b>Local</b><small><code>docker compose up</code><br>localhost:8080</small></div>
+    <div class="arrow">/</div>
+    <div class="step hl"><div class="ic">☁️</div><b>AWS</b><small><code>./scripts/aws/deploy.sh menu-book</code><br>xxxx.cloudfront.net</small></div>
+  </div>
+
+
+  <!-- ===================================================== 7. IAM -->
+  <h2><span class="n">7</span>Who can do what (IAM)</h2>
+  <p class="sub">Every AWS identity in this project, the permission it gets, and exactly what it can touch.</p>
+  <div class="panel">
+  <div class="iam">
+    <div class="hd">Who</div><div></div><div class="hd">Identity · policy</div><div></div><div class="hd">Allowed actions</div><div></div><div class="hd">On what</div>
+
+    <div class="c who"><b>💻 You</b><small>tf.sh · deploy.sh · aws cli</small></div><div class="ar">→</div>
+    <div class="c role"><b>IAM user <code>ken-admin</code></b><small>AdministratorAccess · keys in ~/.aws · 🔐 MFA</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">everything</span></div><small>needed to create all resources</small></div><div class="ar">→</div>
+    <div class="c res"><b>whole account</b><small>created by you in the console</small></div>
+
+    <div class="c who"><b>🐳 ECS agent</b><small>starts the container</small></div><div class="ar">→</div>
+    <div class="c role"><b>menu-book-task-execution</b><small>AWS policy: AmazonECSTaskExecutionRolePolicy</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">ecr:GetAuthorizationToken</span><span class="chip">ecr:BatchGetImage</span><span class="chip">ecr:GetDownloadUrlForLayer</span><span class="chip">logs:CreateLogStream</span><span class="chip">logs:PutLogEvents</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>📦 ECR image · 📜 /ecs logs</b><small>pull image, write logs</small></div>
+
+    <div class="c who"><b>🎀 nginx app</b><small>inside the container</small></div><div class="ar">→</div>
+    <div class="c role none"><b>no task role</b><small>on purpose</small></div><div class="ar">→</div>
+    <div class="c none">none: it only serves files</div><div class="ar">→</div>
+    <div class="c res none"><b>nothing in AWS</b><small>a hacked container can't call AWS</small></div>
+
+    <div class="c who"><b>λ Lambda</b><span class="tag-cf">CLOUDFRONT</span><small>update-origin</small></div><div class="ar">→</div>
+    <div class="c role"><b>menu-book-update-origin</b><small>inline policy (origin_updater.tf)</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">ecs:ListTasks</span><span class="chip">ecs:DescribeTasks</span><span class="chip">ec2:DescribeNetworkInterfaces</span><span class="chip">cloudfront:GetDistributionConfig</span><span class="chip">cloudfront:UpdateDistribution</span><span class="chip">logs:PutLogEvents</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>read: tasks, network cards</b><small>write: <b>only this</b> distribution + its own log group</small></div>
+
+    <div class="c who"><b>⚡ EventBridge</b><span class="tag-cf">CLOUDFRONT</span><small>task-running rule</small></div><div class="ar">→</div>
+    <div class="c role"><b>Lambda resource policy</b><small>aws_lambda_permission.events</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">lambda:InvokeFunction</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>only update-origin</b><small>only from this one rule</small></div>
+
+    <div class="c who"><b>☁️ ECS service</b><small>AWS itself</small></div><div class="ar">→</div>
+    <div class="c role"><b>AWSServiceRoleForECS</b><small>service-linked · AWS creates it automatically</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">create / attach network interfaces</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>the task's public IP</b><small>not in Terraform</small></div>
+  </div>
+  <div class="note">
+    <div>🛡 <b>Visitors and CloudFront need no IAM.</b> Network access is controlled by the <b>security group</b> (port 80: CloudFront only, or everyone when <code>use_cloudfront = false</code>).</div>
+    <div>🔑 <b>The only long-lived secret</b> is your access key in <code>~/.aws/credentials</code>, outside the project. Turn on MFA, and deactivate the key when you're done.</div>
+  </div>
+  </div>
+
+  <!-- ===================================================== 8. COST -->
+  <h2><span class="n">8</span>Monthly cost ≈ $7.05</h2>
+  <p class="sub">Running 24/7. Turn it off with <code>./scripts/tf.sh aws menu-book apply -var desired_count=0</code> → ≈ $0.</p>
+  <div class="panel">
+    <div class="bar">
+      <div style="flex:3.40;background:#ed7100">Fargate Spot $3.40</div>
+      <div style="flex:3.65;background:#8c4fff">Public IPv4 $3.65</div>
+      <div style="flex:.35;background:#c9a14a" title="CloudFront, Lambda, ECR, logs"></div>
+    </div>
+    <div class="costrow">
+      <span>🟧 0.25 vCPU · 0.5 GB Spot</span><span>🟪 the container's public IP</span><span>🟨 CloudFront · Lambda · ECR · logs <b>≈ $0</b> (free tier)</span>
+    </div>
+  </div>
+
+  <footer>Source of truth: <code>terraform/aws/</code> · step-by-step guide: <a href="DEPLOY-AWS.md">DEPLOY-AWS.md</a> · Google Cloud version: <a href="architecture-gcp.html">architecture-gcp.html</a></footer>
+</main>
+</body>
+</html>

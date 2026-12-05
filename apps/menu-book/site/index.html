@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1C1512" />
+  <title>Menu</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%235B1A26'/><text x='50' y='66' font-size='46' text-anchor='middle' fill='%23D9BF86' font-family='Georgia,serif' font-style='italic'>M</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@400;500&family=Noto+Serif+Thai:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- The page is built by js/main.js. Edit text, dishes and photos in js/config.js -->
+  <header class="topbar"><span id="brand"></span><span id="where"></span></header>
+
+  <section class="scroller" id="scroller" aria-label="Menu book">
+    <div class="stage" id="stage">
+      <div class="book" id="book"></div>
+      <p class="hint" id="hint">Scroll to open</p>
+    </div>
+  </section>
+
+  <nav class="controls" aria-label="Pages">
+    <button id="prev" aria-label="Previous page">‹</button>
+    <span id="count" aria-live="polite"></span>
+    <button id="next" aria-label="Next page">›</button>
+  </nav>
+
+  <footer class="visit" id="visit"></footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

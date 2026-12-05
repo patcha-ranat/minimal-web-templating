@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Cloud architecture · one app (example: menu-book)</title>
+<style>
+  :root {
+    --bg: #fbf8f3; --card: #fff; --ink: #2b2420; --muted: #8a7f76; --line: #e9dfd2;
+    --gold: #c9a14a; --gold-soft: #f6ecd6;
+    --blue: #4285f4; --green: #34a853; --yellow: #fbbc04; --red: #ea4335; --you: #4a6fa5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font: 600 30px/1.2 Georgia, serif; margin: 0 0 4px; }
+  h1 span { color: var(--gold); }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  h2 { font: 600 19px/1.3 Georgia, serif; margin: 48px 0 6px; display: flex; align-items: center; gap: 10px; }
+  h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #fff;
+          font: 600 13px/26px sans-serif; text-align: center; }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; overflow-x: auto; }
+  svg { display: block; width: 100%; height: auto; min-width: 900px; }
+  svg text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .t { font-size: 15px; font-weight: 600; fill: var(--ink); }
+  .s { font-size: 12px; fill: var(--muted); }
+  .lbl { font-size: 12px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+  .zone { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+  .pill { display: inline-block; font: 700 10px/16px sans-serif; padding: 0 6px; border-radius: 8px;
+          background: var(--gold); color: #fff; margin-right: 6px; vertical-align: middle; }
+  .pill.ex { background: #b9b0a6; }
+  code { font-size: .92em; }
+
+  .flow { display: flex; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
+  .step { flex: 1 0 108px; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+          padding: 14px 12px; text-align: center; }
+  .step .ic { font-size: 26px; line-height: 1; }
+  .step b { display: block; font-size: 13px; margin-top: 8px; }
+  .step small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+  .step code { font-size: 11px; background: var(--gold-soft); padding: 1px 5px; border-radius: 5px; }
+  .arrow { flex: 0 0 26px; display: flex; align-items: center; justify-content: center; color: var(--gold); font-size: 18px; }
+  .step.hl { border-color: var(--gold); background: var(--gold-soft); }
+  .step.dim { background: #f5f1ea; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+  .file { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; border-top: 4px solid var(--c, var(--gold)); }
+  .file h3 { margin: 0 0 8px; font: 600 14px/1.3 ui-monospace, Menlo, monospace; display: flex; justify-content: space-between; }
+  .file h3 em { font: 400 12px sans-serif; color: var(--muted); font-style: normal; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { overflow-wrap: anywhere; font: 12px/1.2 ui-monospace, Menlo, monospace; padding: 5px 8px; border-radius: 8px; background: #f5f1ea; }
+  .chip.d { background: #fff; border: 1px dashed #c8bdb0; }
+  .chip.v { background: #eef3fb; }
+
+  .order { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .order { grid-template-columns: 1fr 1fr; } }
+  .ord { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .ord .k { font: 700 12px sans-serif; color: var(--gold); }
+  .ord code { display: block; font-size: 12px; background: #2b2420; color: #f6ecd6; padding: 8px 10px; border-radius: 8px; margin: 8px 0 10px; white-space: pre-wrap; }
+
+  .iam { display: grid; grid-template-columns: 190px 24px 230px 24px 1fr 24px 210px; row-gap: 12px; overflow-x: auto; }
+  .iam .hd { font: 700 11px sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 4px; }
+  .iam .c { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .iam .c > b { display: block; }
+  .iam .c small { color: var(--muted); font-size: 11.5px; display: block; margin-top: 2px; }
+  .iam .ar { display: flex; align-items: center; justify-content: center; color: var(--gold); }
+  .iam .c.who { border-left: 4px solid var(--you); }
+  .iam .c.role { border-left: 4px solid var(--red); }
+  .iam .c.res { border-left: 4px solid var(--green); }
+  .iam .c.none { background: #f5f1ea; color: var(--muted); }
+  .note { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .note div { flex: 1 1 260px; background: var(--card); border: 1px dashed #d9cbb7; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .note b { color: var(--ink); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.cmp th, table.cmp td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.cmp th { font: 700 11px sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  table.cmp td:first-child { color: var(--muted); }
+  table.cmp td.win { font-weight: 600; }
+
+  .bar { display: flex; height: 46px; border-radius: 12px; overflow: hidden; font: 600 13px/46px sans-serif; color: #fff; }
+  .bar div { text-align: center; white-space: nowrap; overflow: hidden; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Minimal web templates <span>·</span> Google Cloud architecture <span>·</span> per app</h1>
+  <p class="sub">Shown for the app <code>menu-book</code>. Every app in <code>apps/</code> gets an identical, separate copy: one Terraform workspace each, named after the app folder.</p>
+  <p class="lead">Static site in an nginx container on Cloud Run, with a free, permanent HTTPS link. Everything is created by Terraform in <code>terraform/gcp/</code>.</p>
+
+  <!-- ===================================================== 1. BIG PICTURE -->
+  <h2><span class="n">1</span>The big picture</h2>
+  <p class="sub">Solid = visitor traffic · grey dashed = image &amp; logs · blue dashed = you deploying</p>
+  <div class="panel">
+  <svg viewBox="0 0 1200 600" role="img" aria-label="Google Cloud architecture diagram">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d534c"/></marker>
+      <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4a6fa5"/></marker>
+      <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#6b5a45" flood-opacity=".12"/></filter>
+      <g id="tf"><rect width="26" height="16" rx="8" fill="#c9a14a"/><text x="13" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">TF</text></g>
+      <g id="auto"><rect width="40" height="16" rx="8" fill="#b9b0a6"/><text x="20" y="11.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">AUTO</text></g>
+    </defs>
+
+    <!-- zones -->
+    <rect x="390" y="28" width="782" height="560" rx="20" fill="#fdfbf8" stroke="#d9cbb7" stroke-dasharray="7 5"/>
+    <text x="412" y="54" class="zone" fill="#a08a6a">☁ Google Cloud · your project</text>
+
+    <rect x="420" y="70" width="722" height="320" rx="16" fill="#f3f7fe" stroke="#c6d8fb"/>
+    <text x="436" y="93" class="zone" fill="#4285f4">asia-southeast1 (Singapore)</text>
+
+    <rect x="172" y="150" width="206" height="216" rx="18" fill="#eef7f0" stroke="#bfe0c8" stroke-dasharray="7 5"/>
+    <text x="188" y="174" class="zone" fill="#34a853">🌍 Google edge</text>
+
+    <!-- Visitor -->
+    <g filter="url(#sh)"><rect x="28" y="208" width="116" height="106" rx="16" fill="#fff" stroke="#e9dfd2"/></g>
+    <text x="86" y="248" text-anchor="middle" font-size="30">📱</text>
+    <text x="86" y="278" text-anchor="middle" class="t">Visitor</text>
+    <text x="86" y="296" text-anchor="middle" class="s">phone / browser</text>
+
+    <!-- Google Front End -->
+    <g filter="url(#sh)"><rect x="190" y="188" width="170" height="160" rx="16" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="206" y="202" width="40" height="40" rx="10" fill="#34a853"/><text x="226" y="230" text-anchor="middle" font-size="20">🔒</text>
+    <use href="#auto" x="312" y="196"/>
+    <text x="206" y="264" class="t">Google Front End</text>
+    <text x="206" y="282" class="s">*.run.app · HTTPS</text>
+    <text x="206" y="298" class="s">free managed certificate</text>
+    <text x="206" y="314" class="s">checks IAM: allUsers</text>
+    <text x="206" y="330" class="s">→ run.invoker ✔</text>
+
+    <!-- Cloud Run service -->
+    <g filter="url(#sh)"><rect x="450" y="108" width="390" height="262" rx="16" fill="#fff" stroke="#4285f4" stroke-width="1.5"/></g>
+    <rect x="466" y="122" width="40" height="40" rx="10" fill="#4285f4"/><text x="486" y="150" text-anchor="middle" font-size="20">🏃</text>
+    <use href="#tf" x="804" y="116"/>
+    <text x="516" y="140" class="t">Cloud Run service</text>
+    <text x="516" y="157" class="s">"menu-book" · latest revision gets 100% of traffic</text>
+    <!-- instances -->
+    <g>
+      <rect x="470" y="180" width="110" height="92" rx="12" fill="#fff8ef" stroke="#f0c48a"/>
+      <text x="525" y="208" text-anchor="middle" font-size="22">🐳</text>
+      <text x="525" y="232" text-anchor="middle" font-size="12.5" font-weight="600" fill="#2b2420">instance</text>
+      <text x="525" y="249" text-anchor="middle" class="s">nginx :80</text>
+      <text x="525" y="264" text-anchor="middle" class="s">/health</text>
+
+      <rect x="592" y="180" width="110" height="92" rx="12" fill="#fff" stroke="#e0d5c6" stroke-dasharray="5 4"/>
+      <text x="647" y="208" text-anchor="middle" font-size="22" opacity=".45">🐳</text>
+      <text x="647" y="232" text-anchor="middle" font-size="12.5" font-weight="600" fill="#8a7f76">2nd copy</text>
+      <text x="647" y="249" text-anchor="middle" class="s">only when busy</text>
+      <text x="647" y="264" text-anchor="middle" class="s">(max 2)</text>
+
+      <rect x="714" y="180" width="110" height="92" rx="12" fill="#f5f1ea" stroke="#e0d5c6" stroke-dasharray="5 4"/>
+      <text x="769" y="208" text-anchor="middle" font-size="22">💤</text>
+      <text x="769" y="232" text-anchor="middle" font-size="12.5" font-weight="600" fill="#8a7f76">0 copies</text>
+      <text x="769" y="249" text-anchor="middle" class="s">when nobody</text>
+      <text x="769" y="264" text-anchor="middle" class="s">visits = $0</text>
+    </g>
+    <text x="470" y="298" class="s">1 vCPU · 512 MiB · billed only while answering</text>
+    <text x="470" y="316" class="s">min 0 · max 2 · 80 visitors per copy · startup boost</text>
+    <text x="470" y="340" font-size="12" font-weight="600" fill="#ea4335">👤 runs as menu-book-web@ · no permissions</text>
+    <text x="470" y="357" class="s">image tag set by deploy.sh (Terraform ignores it)</text>
+
+    <!-- Artifact Registry -->
+    <g filter="url(#sh)"><rect x="892" y="108" width="226" height="104" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="906" y="122" width="40" height="40" rx="10" fill="#4285f4"/><text x="926" y="150" text-anchor="middle" font-size="20">📦</text>
+    <use href="#tf" x="1084" y="116"/>
+    <text x="956" y="140" class="t">Artifact Registry</text>
+    <text x="956" y="157" class="s">Docker repo "menu-book"</text>
+    <text x="906" y="186" class="s">image: …/menu-book/web</text>
+    <text x="906" y="202" class="s">keeps 5 newest · 0.5 GB free</text>
+
+    <!-- Cloud Logging -->
+    <g filter="url(#sh)"><rect x="892" y="252" width="226" height="104" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="906" y="266" width="40" height="40" rx="10" fill="#fbbc04"/><text x="926" y="294" text-anchor="middle" font-size="20">📜</text>
+    <use href="#auto" x="1070" y="260"/>
+    <text x="956" y="284" class="t">Cloud Logging</text>
+    <text x="956" y="301" class="s">collected automatically</text>
+    <text x="906" y="330" class="s">gcloud run services logs read</text>
+
+    <!-- Enabled APIs -->
+    <g filter="url(#sh)"><rect x="440" y="420" width="300" height="118" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="454" y="434" width="40" height="40" rx="10" fill="#34a853"/><text x="474" y="462" text-anchor="middle" font-size="20">🔌</text>
+    <use href="#tf" x="706" y="428"/>
+    <text x="504" y="452" class="t">Enabled APIs</text>
+    <text x="504" y="469" class="s">google_project_service</text>
+    <text x="454" y="498" class="s">run.googleapis.com</text>
+    <text x="454" y="514" class="s">artifactregistry.googleapis.com</text>
+    <text x="454" y="530" class="s">iam.googleapis.com</text>
+
+    <!-- Service account -->
+    <g filter="url(#sh)"><rect x="770" y="420" width="200" height="118" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="784" y="434" width="40" height="40" rx="10" fill="#ea4335"/><text x="804" y="462" text-anchor="middle" font-size="20">👤</text>
+    <use href="#tf" x="936" y="428"/>
+    <text x="834" y="452" class="t">Service</text>
+    <text x="834" y="469" class="t">account</text>
+    <text x="784" y="498" class="s">menu-book-web@…</text>
+    <text x="784" y="514" class="s">0 roles: the container</text>
+    <text x="784" y="530" class="s">can't touch your project</text>
+
+    <!-- IAM binding -->
+    <g filter="url(#sh)"><rect x="1000" y="420" width="140" height="118" rx="14" fill="#fff" stroke="#e9dfd2"/></g>
+    <rect x="1014" y="434" width="40" height="40" rx="10" fill="#ea4335"/><text x="1034" y="462" text-anchor="middle" font-size="20">🌐</text>
+    <use href="#tf" x="1106" y="428"/>
+    <text x="1014" y="498" class="t">Public access</text>
+    <text x="1014" y="514" class="s">allUsers →</text>
+    <text x="1014" y="530" class="s">roles/run.invoker</text>
+
+    <!-- Your Mac -->
+    <g filter="url(#sh)"><rect x="28" y="420" width="330" height="118" rx="16" fill="#fff" stroke="#4a6fa5" stroke-width="1.5"/></g>
+    <text x="64" y="472" text-anchor="middle" font-size="30">💻</text>
+    <text x="96" y="452" class="t">Your Mac</text>
+    <text x="96" y="470" class="s">terraform · docker buildx · gcloud</text>
+    <text x="96" y="488" class="s">scripts/gcp/deploy.sh menu-book · tfstate.d/menu-book</text>
+    <text x="96" y="516" class="s" style="fill:#4a6fa5">./scripts/tf.sh gcp menu-book apply → every TF box</text>
+
+    <!-- arrows: traffic -->
+    <path d="M144 261 H186" stroke="#5d534c" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+    <text x="165" y="252" text-anchor="middle" class="lbl" fill="#5d534c">HTTPS</text>
+    <path d="M360 226 L466 226" stroke="#5d534c" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+    <text x="405" y="217" text-anchor="middle" class="lbl" fill="#5d534c">HTTP :80</text>
+
+    <!-- image + logs -->
+    <path d="M892 160 H846" stroke="#8a7f76" stroke-width="1.6" stroke-dasharray="6 4" fill="none" marker-end="url(#ah)"/>
+    <text x="869" y="186" text-anchor="middle" class="lbl" fill="#8a7f76">pull</text>
+    <path d="M842 304 H888" stroke="#8a7f76" stroke-width="1.6" stroke-dasharray="6 4" fill="none" marker-end="url(#ah)"/>
+    <text x="865" y="295" text-anchor="middle" class="lbl" fill="#8a7f76">logs</text>
+    <path d="M870 420 V374" stroke="#ea4335" stroke-width="1.6" stroke-dasharray="4 4" fill="none" marker-end="url(#ah)"/>
+    <text x="876" y="404" class="lbl" fill="#ea4335">runs as</text>
+
+    <!-- you deploy -->
+    <path d="M300 538 V570 H1158 V140 H1122" stroke="#4a6fa5" stroke-width="2" stroke-dasharray="7 4" fill="none" marker-end="url(#ahb)"/>
+    <text x="740" y="563" text-anchor="middle" class="lbl" fill="#4a6fa5">① docker push · linux/amd64</text>
+    <path d="M358 450 H410 V350 H446" stroke="#4a6fa5" stroke-width="2" stroke-dasharray="7 4" fill="none" marker-end="url(#ahb)"/>
+    <text x="414" y="410" class="lbl" fill="#4a6fa5">② gcloud run services update</text>
+  </svg>
+  <div class="legend">
+    <span><span class="pill">TF</span>created by Terraform</span>
+    <span><span class="pill ex">AUTO</span>provided by Google automatically</span>
+    <span><i style="border-color:#5d534c"></i>visitor traffic</span>
+    <span><i style="border-color:#8a7f76;border-top-style:dashed"></i>image / logs</span>
+    <span><i style="border-color:#4a6fa5;border-top-style:dashed"></i>you deploy (deploy.sh &lt;app&gt;)</span>
+  </div>
+  </div>
+
+  <!-- ===================================================== 2. SCALE TO ZERO -->
+  <h2><span class="n">2</span>Scale to zero: why it costs ~$0</h2>
+  <p class="sub">Cloud Run only runs the container while someone is looking at the page.</p>
+  <div class="flow">
+    <div class="step dim"><div class="ic">💤</div><b>Nobody visiting</b><small>0 copies running<br>$0</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">📱</div><b>Someone opens the link</b><small>request arrives</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">⚡</div><b>Cold start</b><small>~1–2 s · startup boost<br>waits for <code>/health</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step hl"><div class="ic">💌</div><b>Page served</b><small>billed per 100 ms<br>free tier covers it</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">⏱️</div><b>Quiet for a while</b><small>copy stays warm briefly</small></div>
+    <div class="arrow">→</div>
+    <div class="step dim"><div class="ic">💤</div><b>Back to 0</b><small>$0 again</small></div>
+  </div>
+  <p class="sub" style="margin-top:10px">No first-visit wait (e.g. opening night): <code>./scripts/tf.sh gcp menu-book apply -var min_instances=1</code> (~$0.30/day).</p>
+
+  <!-- ===================================================== 3. DEPLOY.SH -->
+  <h2><span class="n">3</span>What <code>./scripts/gcp/deploy.sh &lt;app&gt;</code> does</h2>
+  <p class="sub">Run it every time you change the app. About 2 minutes. Same link, no downtime.</p>
+  <div class="flow">
+    <div class="step"><div class="ic">🔑</div><b>Docker login</b><small><code>gcloud auth configure-docker</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🛠️</div><b>Build</b><small><code>buildx</code> linux/amd64</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">📦</div><b>Push</b><small>:latest + :vDATE</small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🚀</div><b>Update service</b><small><code>gcloud run services update --image</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step"><div class="ic">🆕</div><b>New revision</b><small>starts, passes <code>/health</code></small></div>
+    <div class="arrow">→</div>
+    <div class="step hl"><div class="ic">🔀</div><b>Traffic switches</b><small>100% → new version<br>old one retired</small></div>
+  </div>
+  <p class="sub" style="margin-top:10px">First run: stops after the push, because the Cloud Run service doesn't exist yet.</p>
+
+  <!-- ===================================================== 4. FIRST DEPLOY -->
+  <h2><span class="n">4</span>First deployment order</h2>
+  <p class="sub">The image must be in Artifact Registry before Cloud Run can start it.</p>
+  <div class="order">
+    <div class="ord"><div class="k">STEP 3.1</div><code>cp terraform.tfvars.example \
+   terraform.tfvars
+./scripts/tf.sh gcp menu-book init</code><div class="chips"><span class="chip v">project_id</span><span class="chip v">google ~&gt; 7.0</span></div></div>
+    <div class="ord"><div class="k">STEP 3.2</div><code>./scripts/tf.sh gcp menu-book apply \
+  -target=google_artifact_registry_repository.app</code><div class="chips"><span class="chip">🔌 3 APIs on</span><span class="chip">📦 image repo</span></div></div>
+    <div class="ord"><div class="k">STEP 3.3</div><code>./scripts/gcp/deploy.sh menu-book</code><div class="chips"><span class="chip">🔍 secret scan</span><span class="chip">🐳 image pushed</span></div></div>
+    <div class="ord"><div class="k">STEP 3.4</div><code>./scripts/tf.sh gcp menu-book apply
+./scripts/tf.sh gcp menu-book output website_url</code><div class="chips"><span class="chip">👤 service account</span><span class="chip">🏃 Cloud Run</span><span class="chip">🌐 public access</span><span class="chip">🔒 https link</span></div></div>
+  </div>
+
+  <!-- ===================================================== 5. TERRAFORM MAP -->
+  <h2><span class="n">5</span>Terraform files → Google Cloud resources</h2>
+  <p class="sub"><span class="chip">resource</span> created · <span class="chip v">setting</span> variable / output</p>
+  <div class="grid">
+    <div class="file" style="--c:#4285f4"><h3>main.tf <em>everything</em></h3><div class="chips">
+      <span class="chip">google_project_service.apis ×3</span>
+      <span class="chip">google_artifact_registry_repository.app</span>
+      <span class="chip">google_service_account.web</span>
+      <span class="chip">google_cloud_run_v2_service.web</span>
+      <span class="chip">google_cloud_run_v2_service_iam_member.public</span>
+      <span class="chip v">ignore_changes = [image]</span></div></div>
+    <div class="file" style="--c:#4a6fa5"><h3>variables.tf <em>settings</em></h3><div class="chips">
+      <span class="chip v">project_id (terraform.tfvars)</span><span class="chip v">region = asia-southeast1</span>
+      <span class="chip v">app = workspace name</span><span class="chip v">name_prefix = ""</span><span class="chip v">min_instances = 0</span>
+      <span class="chip v">max_instances = 2 (≤10)</span><span class="chip v">enabled = true</span><span class="chip v">billing_account_id (optional)</span></div></div>
+    <div class="file" style="--c:#ea4335"><h3>security.tf <em>guard rails</em></h3><div class="chips">
+      <span class="chip">google_billing_budget.app (optional)</span><span class="chip v">timeout = 10s</span><span class="chip v">RATE_LIMIT_KEY = $client_ip</span></div></div>
+    <div class="file" style="--c:#4a6fa5"><h3>outputs.tf <em>read by deploy.sh</em></h3><div class="chips">
+      <span class="chip v">website_url</span><span class="chip v">image_repo</span><span class="chip v">service_name</span>
+      <span class="chip v">region</span><span class="chip v">project_id</span></div></div>
+    <div class="file" style="--c:#b9b0a6"><h3>versions.tf <em>providers</em></h3><div class="chips">
+      <span class="chip v">terraform ≥ 1.6</span><span class="chip v">hashicorp/google ~&gt; 7.0</span>
+      <span class="chip v">default_labels</span><span class="chip v">login: application-default</span></div></div>
+  </div>
+
+  <!-- ===================================================== 6. IAM -->
+  <h2><span class="n">6</span>Who can do what (IAM)</h2>
+  <p class="sub">Every identity involved, the permission it gets, and exactly what it can touch.</p>
+  <div class="panel">
+  <div class="iam">
+    <div class="hd">Who</div><div></div><div class="hd">Identity · role</div><div></div><div class="hd">Allowed</div><div></div><div class="hd">On what</div>
+
+    <div class="c who"><b>💻 You</b><small>gcloud · tf.sh · deploy.sh</small></div><div class="ar">→</div>
+    <div class="c role"><b>your Google account</b><small>Owner of the project · <code>gcloud auth login</code></small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">everything</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>your project</b><small>created by you in the console</small></div>
+
+    <div class="c who"><b>🧱 Terraform</b><small>./scripts/tf.sh … apply</small></div><div class="ar">→</div>
+    <div class="c role"><b>you, again</b><small>"application default" login · <code>gcloud auth application-default login</code></small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">same as you</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>your project</b><small>no keys stored on disk by this project</small></div>
+
+    <div class="c who"><b>📱 Visitors</b><small>anyone with the link</small></div><div class="ar">→</div>
+    <div class="c role"><b>allUsers</b><small>google_cloud_run_v2_service_iam_member</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">roles/run.invoker</span></div><small>= "may open the website"</small></div><div class="ar">→</div>
+    <div class="c res"><b>only this service</b><small>removed when enabled = false</small></div>
+
+    <div class="c who"><b>🐳 nginx container</b><small>while running</small></div><div class="ar">→</div>
+    <div class="c role"><b>menu-book-web@…</b><small>google_service_account.web</small></div><div class="ar">→</div>
+    <div class="c none">no roles at all</div><div class="ar">→</div>
+    <div class="c res none"><b>nothing</b><small>a hacked container can't touch your project</small></div>
+
+    <div class="c who"><b>☁️ Cloud Run itself</b><small>Google's robot</small></div><div class="ar">→</div>
+    <div class="c role"><b>Cloud Run service agent</b><small>service-…@serverless-robot-prod · created automatically</small></div><div class="ar">→</div>
+    <div class="c"><div class="chips"><span class="chip">pull images</span><span class="chip">write logs</span></div></div><div class="ar">→</div>
+    <div class="c res"><b>repo in this project</b><small>not in Terraform</small></div>
+  </div>
+  <div class="note">
+    <div>🔑 <b>No access keys in this project.</b> Both logins are browser sign-ins stored by gcloud in <code>~/.config/gcloud</code>. Revoke with <code>gcloud auth revoke</code> and <code>gcloud auth application-default revoke</code>.</div>
+    <div>🛡 <b>Flood protection:</b> <code>max_instances = 2</code> caps how many copies can run, so a flood of visits can't run up a big bill.</div>
+  </div>
+  </div>
+
+  <!-- ===================================================== 7. VS AWS -->
+  <h2><span class="n">7</span>Compared with the AWS version</h2>
+  <p class="sub">Same Docker image, same app. Different plumbing.</p>
+  <div class="panel">
+    <table class="cmp">
+      <tr><th></th><th>Google Cloud (this page)</th><th>AWS (<a href="architecture-aws.html">architecture-aws.html</a>)</th></tr>
+      <tr><td>Link</td><td class="win">https://menu-book-…run.app, permanent</td><td>http://&lt;ip&gt; (changes) or https://…cloudfront.net</td></tr>
+      <tr><td>HTTPS</td><td class="win">built in, right away</td><td>only via CloudFront (needs account approval)</td></tr>
+      <tr><td>Pieces Terraform creates</td><td class="win">4 (+3 APIs)</td><td>~10 without CloudFront · ~20 with</td></tr>
+      <tr><td>When idle</td><td class="win">0 copies, ~$0</td><td>1 copy always running</td></tr>
+      <tr><td>First visit after idle</td><td>~1–2 s cold start</td><td class="win">instant</td></tr>
+      <tr><td>Monthly cost</td><td class="win">~$0</td><td>~$7</td></tr>
+      <tr><td>Redeploy</td><td class="win">~2 min, no downtime, same link</td><td>5–10 min, brief errors, IP changes (no CloudFront)</td></tr>
+    </table>
+  </div>
+
+  <!-- ===================================================== 8. COST -->
+  <h2><span class="n">8</span>Monthly cost ≈ $0</h2>
+  <p class="sub">With scale to zero, a personal site stays well inside Cloud Run's monthly free tier. Check the <a href="https://cloud.google.com/run/pricing">pricing page</a> for current numbers.</p>
+  <div class="panel">
+    <div class="bar">
+      <div style="flex:1;background:#34a853">Cloud Run · Artifact Registry · HTTPS · logs ≈ $0 (free tier)</div>
+    </div>
+    <div class="bar" style="margin-top:10px">
+      <div style="flex:1;background:#4285f4">Optional: min_instances = 1 (always warm) ≈ $7–10 / month · ~$0.30 / day</div>
+    </div>
+  </div>
+
+  <footer>Source of truth: <code>terraform/gcp/</code> · step-by-step guide: <a href="DEPLOY-GCP.md">DEPLOY-GCP.md</a> · AWS version: <a href="architecture-aws.html">architecture-aws.html</a></footer>
+</main>
+</body>
+</html>
